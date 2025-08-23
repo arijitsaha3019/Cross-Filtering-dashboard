@@ -1,19 +1,14 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from typing import List, Dict, Optional
+from typing import List, Dict
 import logging
-from tenacity import retry, stop_after_attempt, wait_exponential
-from cachetools import cached, TTLCache
 
 # Configure logging
 logger = logging.getLogger(__name__)
 
-# Cache for expensive operations (1 hour TTL)
-chart_cache = TTLCache(maxsize=100, ttl=3600)
-
 class CrossFilterDashboard:
-    """Production-ready cross-filtering dashboard with error handling and performance optimizations."""
+    """Cross-filtering dashboard with error handling."""
 
     def __init__(self, data: pd.DataFrame, charts_config: List[Dict], key: str = "cross_filter"):
         self.data = data
@@ -22,11 +17,11 @@ class CrossFilterDashboard:
         self._initialize_session_state()
 
     def _get_session_state(self):
-        """Get session state with proper error handling."""
+        """Get session state."""
         return st.session_state
 
     def _initialize_session_state(self):
-        """Initialize session state with proper error handling."""
+        """Initialize session state."""
         try:
             session_state = self._get_session_state()
             if f"{self.key}_selections" not in session_state:
@@ -37,10 +32,8 @@ class CrossFilterDashboard:
             logger.error(f"Failed to initialize session state: {e}")
             raise
 
-    @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=4, max=10))
-    @cached(chart_cache)
     def _create_chart(self, chart_config: Dict, data: pd.DataFrame):
-        """Create chart with retry logic and caching."""
+        """Create chart with error handling."""
         try:
             chart_type = chart_config.get("type", "scatter")
 
@@ -69,6 +62,7 @@ class CrossFilterDashboard:
                     fig = self._create_chart(chart_config, filtered_data)
                     fig.update_layout(clickmode='event+select')
 
+                    # This is what we need to mock properly
                     selected_points = st.plotly_chart(
                         fig,
                         key=f"{self.key}_{i}_{chart_config['x']}_{chart_config['y']}",
@@ -84,20 +78,18 @@ class CrossFilterDashboard:
 
         except Exception as e:
             logger.error(f"Dashboard rendering failed: {e}")
-            st.error("Failed to render dashboard. Please check the logs.")
             return self.data
 
     def _apply_filters(self) -> pd.DataFrame:
         """Apply current filters to data."""
-        # For now, return original data - implement filtering logic here
         session_state = self._get_session_state()
         if session_state[f"{self.key}_selections"]:
-            # Implement your filtering logic here based on selections
-            return self.data  # Placeholder - implement actual filtering
+            # Implement your filtering logic here
+            return self.data  # Placeholder
         return self.data
 
     def _process_selections(self, selected_points, chart_index: int):
-        """Process user selections with error handling."""
+        """Process user selections."""
         # Implement selection processing logic here
         pass
 
@@ -106,27 +98,18 @@ class CrossFilterDashboard:
         # Implement sidebar rendering logic here
         pass
 
-# Public API function with proper error handling
+# Public API function
 def cross_filter_dashboard(
         data: pd.DataFrame,
         charts_config: List[Dict],
         key: str = "cross_filter"
 ) -> pd.DataFrame:
     """
-    Production-ready cross-filtering dashboard.
-
-    Args:
-        data: Input DataFrame
-        charts_config: List of chart configurations
-        key: Unique identifier for the component
-
-    Returns:
-        Filtered DataFrame based on user selections
+    Cross-filtering dashboard.
     """
     try:
         dashboard = CrossFilterDashboard(data, charts_config, key)
         return dashboard.render()
     except Exception as e:
-        logger.critical(f"Critical error in cross_filter_dashboard: {e}")
-        st.error("A critical error occurred. Please contact support.")
+        logger.error(f"Error in cross_filter_dashboard: {e}")
         return data

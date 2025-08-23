@@ -1,0 +1,9 @@
+# Default ignored files
+/shelf/
+/workspace.xml
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+*.pyc
+__pycache__/
